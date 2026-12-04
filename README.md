@@ -1,16 +1,81 @@
-# 兆能ZN-M2 openwrt 无wifi 无USB 弱电箱专用
-自用款固件 弱电箱专用 想用passwall 推荐内存512M以上 内核版本 4.4.60
+# 兆能 ZN-M2 OpenWrt 固件
 
-不包含自己用不上的wifi和USB支持 集成了少量自己用的上的软件
+无 WiFi / 支持 USB（含中兴 F50 网络共享）/ `mwan3` 网络高可用 / 弱电箱专用 · 内核 4.4.60 · 推荐内存 512M+
 
-感谢大佬 sdf8057 的贡献 https://github.com/sdf8057/ipq6000
+基于上游 [openwrt-fork/zn-m2-openwrt-build](https://github.com/openwrt-fork/zn-m2-openwrt-build) 定制：
+- 增加 USB 支持（中兴 F50 USB 网络共享默认识别为 `eth4`、USB 存储、USB 打印及常见文件系统）
+- 集成 `mwan3` 实现多线网络高可用 / 负载均衡
+- 自动修补 `autocore/ethinfo`，避免 USB 网卡缺少 `stat.speed` 时界面报错
+- 默认管理地址调整为 `192.168.11.1`
 
-自己从主干反向移植了 kmod-ipt-socket iptables-mod-socket （passwall 4.66-8+新增依赖） kmod-netlink-diag （passwall 4.70+新增的 singbox 的依赖）已合并到大佬的代码库
+感谢原作者 [openwrt-fork/zn-m2-openwrt-build](https://github.com/openwrt-fork/zn-m2-openwrt-build) 以及 [sdf8057](https://github.com/sdf8057/ipq6000) 大佬的 IPQ6000 源码贡献。
 
-会跟进passwall的更新
+已反向移植：
+- `kmod-ipt-socket` / `iptables-mod-socket` — Passwall 4.66-8+ 依赖
+- `kmod-netlink-diag` — Passwall 4.70+ SingBox 依赖
 
-控制台地址`192.168.1.1` 默认密码`password`
+已合并到 [sdf8057/ipq6000](https://github.com/openwrt-fork/sdf8057-ipq6000)。
 
-uboot刷机用`openwrt-ipq60xx-generic-zn_m2-squashfs-nand-factory.ubi`
+---
 
-openwrt系统升级用`openwrt-ipq60xx-generic-zn_m2-squashfs-nand-sysupgrade.bin`
+## 固件变体
+
+每次构建产出 **两个变体**，发布在同一个 GitHub Release 中：
+
+| 变体 | 说明 | 文件名后缀 |
+|------|------|-----------|
+| **basic** | 纯净版，不含集客 AC 控制器 | `-basic` |
+| **gecoosac-v2** | 含集客 AC 控制器 V2 | `-gecoosac-v2` |
+
+---
+
+## 自动构建 & 更新
+
+- **手动触发**：在 Actions 页面运行 `zn-m2 build`
+- **自动触发**：`check-passwall-update` 每 6 小时检测上游 [Passwall](https://github.com/Openwrt-Passwall/openwrt-passwall) 是否有新版本发布，若有则自动触发构建
+- **Release Tag** 与上游 Passwall 版本号完全一致（如 `26.7.16-1`）
+
+### 增量编译流程
+
+```
+全量 config make download (含 gecoosac)
+  → sed 删 gecoosac → make (basic) → 保存
+  → 恢复 gecoosac config → make (增量, 仅编 gecoosac) → gecoosac-v2
+  → 两套固件一起发布
+```
+
+---
+
+## 集成软件
+
+| 分类 | 软件 |
+|------|------|
+| 科学上网 | Passwall (Haproxy / Hysteria / SingBox / Xray)、ChinaDNS-NG |
+| 网络高可用 | mwan3（多线负载均衡 / 故障切换） |
+| USB 支持 | USB 网络共享（RNDIS / CDC-ECM / NCM / iPhone，适配中兴 F50）、USB 存储（ext4 / ntfs / vfat / btrfs / xfs）、USB 打印 |
+| VPN | WireGuard、OpenVPN |
+| DDNS | ddns-scripts (阿里云 / DNSPod) |
+| 内网穿透 | Lucky、NPS |
+| 管理 | ttyd (Web 终端)、htop、bash、curl |
+| 主题 | Argon、Design |
+| 其他 | UPnP、WOL 唤醒、ARP 绑定、coremark / stress-ng |
+
+---
+
+## 刷机 & 升级
+
+- 控制台：`192.168.11.1` · 默认密码：`password`（可在 `scripts/zn-m2/diy-part3.sh` 中修改）
+
+| 场景 | 文件 |
+|------|------|
+| uboot 刷机 | `*factory-basic.ubi` 或 `*factory-gecoosac-v2.ubi` |
+| 系统升级 | `*sysupgrade-basic.bin` 或 `*sysupgrade-gecoosac-v2.bin` |
+| 软件包清单 | `*basic.manifest` 或 `*gecoosac-v2.manifest` |
+
+---
+
+## 手动构建
+
+1. Fork 本仓库
+2. 在 Actions 页面选择 `zn-m2 build` → `Run workflow`
+3. 等待约 2-3 小时，构建产物自动发布到 Release
